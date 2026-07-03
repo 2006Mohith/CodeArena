@@ -1,7 +1,6 @@
 import express from "express";
 import { dbAll, dbGet, dbRun } from "./db";
 import crypto from "crypto";
-import fetch from "node-fetch";
 
 const router = express.Router();
 

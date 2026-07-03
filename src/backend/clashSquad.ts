@@ -1,7 +1,6 @@
 import express from "express";
 import { dbAll, dbGet, dbRun } from "./db";
 import crypto from "crypto";
-import fetch from "node-fetch";
 
 const router = express.Router();
 
@@ -75,14 +74,15 @@ router.post("/create", async (req, res) => {
     }
 
     const matchId = crypto.randomUUID();
-    const prizePool = (wager_per_team || 0) * 2;
+    const wager = Number(wager_per_team) || 0;
+    const prizePool = wager * 2;
 
     await dbRun(
       `INSERT INTO cs_matches (id, status, duration_minutes, wager_per_team, prize_pool, questions, started_at, creator_id) VALUES (?, 'pending', ?, ?, ?, ?, null, ?)`,
       [
         matchId,
-        duration_minutes || 60,
-        wager_per_team || 0,
+        Number(duration_minutes) || 60,
+        wager,
         prizePool,
         JSON.stringify(matchQuestions),
         authUser?.id || null,
