@@ -17,6 +17,7 @@ export default function ClashSquadArena() {
   const [match, setMatch] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [userLoading, setUserLoading] = useState(true);
   const [timeLeft, setTimeLeft] = useState("");
   const [startCountdown, setStartCountdown] = useState<number | null>(null);
 
@@ -52,7 +53,8 @@ export default function ClashSquadArena() {
       .then((data) => {
         if (!data.error) setCurrentUser(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setUserLoading(false));
 
     const fetchMatch = () => {
       fetch(`/api/cs/${id}`)
@@ -137,7 +139,7 @@ export default function ClashSquadArena() {
     return () => clearInterval(interval);
   }, [match?.status, match?.started_at, match?.duration_minutes]);
 
-  if (loading)
+  if (loading || userLoading)
     return (
       <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500 p-4">
         <Skeleton className="h-20 w-full rounded-xl" />
@@ -213,7 +215,10 @@ export default function ClashSquadArena() {
       t.members.forEach((m: any) => {
         if (
           currentUser &&
-          m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()
+          (m.user_id === currentUser.id ||
+            (m.cf_handle &&
+              currentUser.cf_handle &&
+              m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()))
         ) {
           isCurrentUserInMatch = true;
           currentUserReady = m.is_ready === 1;

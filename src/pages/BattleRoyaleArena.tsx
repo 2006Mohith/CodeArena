@@ -24,6 +24,7 @@ export default function BattleRoyaleArena() {
   } | null>(null);
   const [timeLeft, setTimeLeft] = useState(600); // 10 mins
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [userLoading, setUserLoading] = useState(true);
   const [startCountdown, setStartCountdown] = useState<number | null>(null);
 
   useEffect(() => {
@@ -58,7 +59,8 @@ export default function BattleRoyaleArena() {
       .then((data) => {
         if (!data.error) setCurrentUser(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setUserLoading(false));
 
     const fetchMatch = () => {
       fetch(`/api/br/${id}`)
@@ -143,7 +145,7 @@ export default function BattleRoyaleArena() {
     return () => clearInterval(timer);
   }, [loading, match?.status, interstitial, id]);
 
-  if (loading)
+  if (loading || userLoading)
     return (
       <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500 p-4">
         <Skeleton className="h-20 w-full rounded-xl" />
@@ -217,7 +219,10 @@ export default function BattleRoyaleArena() {
     match.players.forEach((m: any) => {
       if (
         currentUser &&
-        m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()
+        (m.user_id === currentUser.id ||
+          (m.cf_handle &&
+            currentUser.cf_handle &&
+            m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()))
       ) {
         isCurrentUserInMatch = true;
         currentUserReady = m.is_ready === 1;

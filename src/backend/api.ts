@@ -501,11 +501,23 @@ export function setupApiRoutes(app: Express, io: Server) {
       if (!authUser) return res.status(401).json({ error: "Unauthorized" });
       const { id } = req.params;
 
+      const user: any = await dbGet(`SELECT cf_handle FROM users WHERE id = ?`, [
+        authUser.id,
+      ]);
+      const cfHandle = user?.cf_handle ? user.cf_handle.toLowerCase() : "";
+
       const tm = await dbGet(
-        `SELECT tm.id, tm.is_ready FROM team_members tm JOIN teams t ON tm.team_id = t.id WHERE t.match_id = ? AND tm.user_id = ?`,
-        [id, authUser.id],
+        `SELECT tm.id, tm.is_ready, tm.user_id FROM team_members tm JOIN teams t ON tm.team_id = t.id WHERE t.match_id = ? AND (tm.user_id = ? OR (LOWER(tm.cf_handle) = ? AND ? != ''))`,
+        [id, authUser.id, cfHandle, cfHandle],
       );
       if (!tm) return res.status(404).json({ error: "Not in this match" });
+
+      if (tm.user_id !== authUser.id) {
+        await dbRun(`UPDATE team_members SET user_id = ? WHERE id = ?`, [
+          authUser.id,
+          tm.id,
+        ]);
+      }
 
       await dbRun(`UPDATE team_members SET is_ready = ? WHERE id = ?`, [
         tm.is_ready ? 0 : 1,
@@ -803,11 +815,30 @@ export function setupApiRoutes(app: Express, io: Server) {
         [t2Id, matchId, team2.name],
       );
 
+      if (creatorHandle) {
+        const inMatch =
+          (team1.members || []).some((m: any) => m.handle.toLowerCase() === creatorHandle.toLowerCase()) ||
+          (team2.members || []).some((m: any) => m.handle.toLowerCase() === creatorHandle.toLowerCase());
+        if (!inMatch) {
+          team1.members = [...(team1.members || []), { handle: creatorHandle }];
+        }
+      }
+
       const t1Members = [];
       for (const m of team1.members) {
-        const uId = m.user_id || null;
+        let uId = m.user_id || null;
+        if (!uId && m.handle) {
+          const u: any = await dbGet(
+            `SELECT id FROM users WHERE LOWER(cf_handle) = ?`,
+            [m.handle.toLowerCase()],
+          );
+          if (u) uId = u.id;
+        }
         const accepted =
           m.handle.toLowerCase() === creatorHandle?.toLowerCase() ? 1 : 0;
+        if (accepted && authUser && !uId) {
+          uId = authUser.id;
+        }
         const tmId = crypto.randomUUID();
         await dbRun(
           `INSERT INTO team_members (id, team_id, user_id, cf_handle, accepted) VALUES (?, ?, ?, ?, ?)`,
@@ -830,9 +861,19 @@ export function setupApiRoutes(app: Express, io: Server) {
 
       const t2Members = [];
       for (const m of team2.members) {
-        const uId = m.user_id || null;
+        let uId = m.user_id || null;
+        if (!uId && m.handle) {
+          const u: any = await dbGet(
+            `SELECT id FROM users WHERE LOWER(cf_handle) = ?`,
+            [m.handle.toLowerCase()],
+          );
+          if (u) uId = u.id;
+        }
         const accepted =
           m.handle.toLowerCase() === creatorHandle?.toLowerCase() ? 1 : 0;
+        if (accepted && authUser && !uId) {
+          uId = authUser.id;
+        }
         const tmId = crypto.randomUUID();
         await dbRun(
           `INSERT INTO team_members (id, team_id, user_id, cf_handle, accepted) VALUES (?, ?, ?, ?, ?)`,

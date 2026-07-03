@@ -14,6 +14,7 @@ export default function Arena() {
   const [timeLeft, setTimeLeft] = useState("");
   const [winBanner, setWinBanner] = useState<any>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [userLoading, setUserLoading] = useState(true);
 
   useEffect(() => {
     socket = io();
@@ -25,7 +26,8 @@ export default function Arena() {
       .then((data) => {
         if (!data.error) setCurrentUser(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setUserLoading(false));
 
     const fetchMatch = () => {
       fetch(`/api/matches/${id}`)
@@ -123,7 +125,7 @@ export default function Arena() {
     return () => clearInterval(interval);
   }, [match]);
 
-  if (!match)
+  if (!match || userLoading)
     return (
       <div className="flex flex-col h-full overflow-hidden relative max-w-6xl mx-auto w-full p-4 space-y-8">
         <div className="flex justify-center mb-4">
@@ -192,7 +194,10 @@ export default function Arena() {
       t.members.forEach((m: any) => {
         if (
           currentUser &&
-          m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()
+          (m.user_id === currentUser.id ||
+            (m.cf_handle &&
+              currentUser.cf_handle &&
+              m.cf_handle.toLowerCase() === currentUser.cf_handle.toLowerCase()))
         ) {
           isCurrentUserInMatch = true;
           currentUserReady = m.is_ready === 1;

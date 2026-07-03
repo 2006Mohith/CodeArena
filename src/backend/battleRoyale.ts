@@ -81,15 +81,35 @@ router.post("/create", async (req, res) => {
       [matchId, JSON.stringify(matchQuestions), authUser?.id || null],
     );
 
+    if (creatorHandle) {
+      const inMatch = (players || []).some(
+        (m: any) => m.handle.toLowerCase() === creatorHandle.toLowerCase()
+      );
+      if (!inMatch && players.length < 20) {
+        players.push({ handle: creatorHandle });
+      }
+    }
+
     const io = req.app.get("io");
 
     for (const m of players) {
+      let uId = m.user_id || null;
+      if (!uId && m.handle) {
+        const u: any = await dbGet(
+          `SELECT id FROM users WHERE LOWER(cf_handle) = ?`,
+          [m.handle.toLowerCase()],
+        );
+        if (u) uId = u.id;
+      }
       const accepted =
         m.handle.toLowerCase() === creatorHandle?.toLowerCase() ? 1 : 0;
+      if (accepted && authUser && !uId) {
+        uId = authUser.id;
+      }
       const tmId = crypto.randomUUID();
       await dbRun(
         `INSERT INTO br_players (id, match_id, user_id, cf_handle, accepted) VALUES (?, ?, ?, ?, ?)`,
-        [tmId, matchId, m.user_id || null, m.handle, accepted],
+        [tmId, matchId, uId, m.handle, accepted],
       );
       if (!accepted && io) {
         io.to(`cf_${m.handle.toLowerCase()}`).emit("new_invitation", {
@@ -117,11 +137,23 @@ router.post("/:id/ready", async (req, res) => {
     if (!authUser) return res.status(401).json({ error: "Unauthorized" });
     const { id } = req.params;
 
+    const user: any = await dbGet(`SELECT cf_handle FROM users WHERE id = ?`, [
+      authUser.id,
+    ]);
+    const cfHandle = user?.cf_handle ? user.cf_handle.toLowerCase() : "";
+
     const tm = await dbGet(
-      `SELECT id, is_ready FROM br_players WHERE match_id = ? AND user_id = ?`,
-      [id, authUser.id],
+      `SELECT id, is_ready, user_id FROM br_players WHERE match_id = ? AND (user_id = ? OR (LOWER(cf_handle) = ? AND ? != ''))`,
+      [id, authUser.id, cfHandle, cfHandle],
     );
     if (!tm) return res.status(404).json({ error: "Not in this match" });
+
+    if (tm.user_id !== authUser.id) {
+      await dbRun(`UPDATE br_players SET user_id = ? WHERE id = ?`, [
+        authUser.id,
+        tm.id,
+      ]);
+    }
 
     await dbRun(`UPDATE br_players SET is_ready = ? WHERE id = ?`, [
       tm.is_ready ? 0 : 1,

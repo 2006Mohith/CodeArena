@@ -101,15 +101,35 @@ router.post("/create", async (req, res) => {
       [t2Id, matchId, team2.name],
     );
 
+    if (creatorHandle) {
+      const inMatch =
+        (team1.members || []).some((m: any) => m.handle.toLowerCase() === creatorHandle.toLowerCase()) ||
+        (team2.members || []).some((m: any) => m.handle.toLowerCase() === creatorHandle.toLowerCase());
+      if (!inMatch) {
+        team1.members = [...(team1.members || []), { handle: creatorHandle }];
+      }
+    }
+
     const io = req.app.get("io");
 
     for (const m of team1.members) {
+      let uId = m.user_id || null;
+      if (!uId && m.handle) {
+        const u: any = await dbGet(
+          `SELECT id FROM users WHERE LOWER(cf_handle) = ?`,
+          [m.handle.toLowerCase()],
+        );
+        if (u) uId = u.id;
+      }
       const accepted =
         m.handle.toLowerCase() === creatorHandle?.toLowerCase() ? 1 : 0;
+      if (accepted && authUser && !uId) {
+        uId = authUser.id;
+      }
       const tmId = crypto.randomUUID();
       await dbRun(
         `INSERT INTO cs_team_members (id, team_id, user_id, cf_handle, accepted) VALUES (?, ?, ?, ?, ?)`,
-        [tmId, t1Id, m.user_id || null, m.handle, accepted],
+        [tmId, t1Id, uId, m.handle, accepted],
       );
       if (!accepted && io) {
         io.to(`cf_${m.handle.toLowerCase()}`).emit("new_invitation", {
@@ -124,12 +144,23 @@ router.post("/create", async (req, res) => {
       }
     }
     for (const m of team2.members) {
+      let uId = m.user_id || null;
+      if (!uId && m.handle) {
+        const u: any = await dbGet(
+          `SELECT id FROM users WHERE LOWER(cf_handle) = ?`,
+          [m.handle.toLowerCase()],
+        );
+        if (u) uId = u.id;
+      }
       const accepted =
         m.handle.toLowerCase() === creatorHandle?.toLowerCase() ? 1 : 0;
+      if (accepted && authUser && !uId) {
+        uId = authUser.id;
+      }
       const tmId = crypto.randomUUID();
       await dbRun(
         `INSERT INTO cs_team_members (id, team_id, user_id, cf_handle, accepted) VALUES (?, ?, ?, ?, ?)`,
-        [tmId, t2Id, m.user_id || null, m.handle, accepted],
+        [tmId, t2Id, uId, m.handle, accepted],
       );
       if (!accepted && io) {
         io.to(`cf_${m.handle.toLowerCase()}`).emit("new_invitation", {
@@ -157,11 +188,23 @@ router.post("/:id/ready", async (req, res) => {
     if (!authUser) return res.status(401).json({ error: "Unauthorized" });
     const { id } = req.params;
 
+    const user: any = await dbGet(`SELECT cf_handle FROM users WHERE id = ?`, [
+      authUser.id,
+    ]);
+    const cfHandle = user?.cf_handle ? user.cf_handle.toLowerCase() : "";
+
     const tm = await dbGet(
-      `SELECT tm.id, tm.is_ready FROM cs_team_members tm JOIN cs_teams t ON tm.team_id = t.id WHERE t.match_id = ? AND tm.user_id = ?`,
-      [id, authUser.id],
+      `SELECT tm.id, tm.is_ready, tm.user_id FROM cs_team_members tm JOIN cs_teams t ON tm.team_id = t.id WHERE t.match_id = ? AND (tm.user_id = ? OR (LOWER(tm.cf_handle) = ? AND ? != ''))`,
+      [id, authUser.id, cfHandle, cfHandle],
     );
     if (!tm) return res.status(404).json({ error: "Not in this match" });
+
+    if (tm.user_id !== authUser.id) {
+      await dbRun(`UPDATE cs_team_members SET user_id = ? WHERE id = ?`, [
+        authUser.id,
+        tm.id,
+      ]);
+    }
 
     await dbRun(`UPDATE cs_team_members SET is_ready = ? WHERE id = ?`, [
       tm.is_ready ? 0 : 1,
