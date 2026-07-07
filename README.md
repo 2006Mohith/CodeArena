@@ -1,5 +1,7 @@
 # CodeArena Technical Documentation
 
+### 🔗 **Live Demo:** [codearena-m6s1.onrender.com](https://codearena-m6s1.onrender.com/)
+
 CodeArena is a real-time competitive programming platform designed for hosting coding duels, team battles, and multi-player battle royales. It integrates with the Codeforces API to dynamically fetch problems, track submissions, and verify user solves in real-time.
 
 ---
