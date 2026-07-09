@@ -3,6 +3,7 @@ import { Coins, User, LogOut, Bell } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import { io } from "socket.io-client";
+import logoUrl from "../../assets/logo.png";
 
 export default function Navbar() {
   const navigate = useNavigate();
@@ -91,9 +92,24 @@ export default function Navbar() {
       <div className="flex items-center gap-6">
         <Link
           to="/"
-          className="text-xl font-bold tracking-tighter text-[#58A6FF]"
+          className="flex items-center gap-3 group transition-all duration-200 active:scale-95"
         >
-          CODE<span className="text-white">ARENA</span>
+          <div className="w-10 h-10 overflow-hidden relative rounded-lg bg-black/40 border border-[#30363D]/50 flex items-center justify-center">
+            <img
+              src={logoUrl}
+              alt="CodeArena Logo"
+              className="absolute left-0 top-0 h-full max-w-none"
+              style={{
+                width: 'auto',
+                height: '100%',
+                transform: 'scale(1.25) translateX(3px)',
+                mixBlendMode: 'screen',
+              }}
+            />
+          </div>
+          <span className="text-xl font-extrabold tracking-tight text-white font-sans group-hover:text-[#58A6FF] transition-colors">
+            Code<span className="text-[#58A6FF]">Arena</span>
+          </span>
         </Link>
         <div className="h-6 w-[1px] bg-[#30363D] hidden sm:block"></div>
         <div className="hidden sm:flex items-center gap-2">
