@@ -1,14 +1,31 @@
-# CodeArena Technical Documentation
+# <p align="center"><img src="./assets/logo.svg" alt="CodeArena Logo" width="100" height="100" /><br/>CodeArena</p>
 
-### 🔗 **Live Demo:** [https://codearena-production-cbee.up.railway.app/]
+<p align="center">
+  <strong>Real-Time Competitive Programming Platform</strong>
+</p>
 
-CodeArena is a real-time competitive programming platform designed for hosting coding duels, team battles, and multi-player battle royales. It integrates with the Codeforces API to dynamically fetch problems, track submissions, and verify user solves in real-time.
+<p align="center">
+  <a href="https://github.com/2006Mohith/CodeArena/blob/main/LICENSE"><img src="https://img.shields.io/github/license/2006Mohith/CodeArena?style=for-the-badge&color=teal" alt="License" /></a>
+  <img src="https://img.shields.io/badge/Node.js-v20+-green?style=for-the-badge&logo=node.js" alt="Node.js version" />
+  <img src="https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react" alt="React 19" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=for-the-badge&logo=tailwind-css" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Socket.io-v4-010101?style=for-the-badge&logo=socket.io" alt="Socket.io v4" />
+</p>
+
+<p align="center">
+  CodeArena is a modern, real-time competitive programming platform designed for hosting coding duels, team battle setups, and multiplayer battle royales. CodeArena integrates directly with the Codeforces API to fetch programming problems, track submissions, and verify user solves in real-time.
+</p>
 
 ---
 
-## 🏗️ System Architecture
+## 🔗 Live Demo
+🌐 **Host Address:** [https://codearena-production-cbee.up.railway.app/](https://codearena-production-cbee.up.railway.app/)
 
-CodeArena is built as a unified TypeScript application combining a React frontend and an Express + WebSocket backend, powered by a SQLite database.
+---
+
+## 🏛️ System Architecture
+
+CodeArena combines a **React** single page application with an **Express** web server, **Socket.IO** WebSocket gateway, and **asynchronous background pollers** backed by a **SQLite** database.
 
 ```mermaid
 graph TD
@@ -17,137 +34,102 @@ graph TD
     Backend --->|Poll Status| CF_API[Codeforces API]
 ```
 
-### 1. Frontend Stack
-- **Framework:** React 19 (Single Page Application)
-- **Bundler:** Vite 6
-- **Routing:** React Router 8
-- **Styling:** Tailwind CSS v4 (with `@tailwindcss/vite` plugin)
-- **Animations:** Framer Motion (v12)
-- **Data Visualization:** Recharts (v3)
-- **Icons:** Lucide React
-
-### 2. Backend Stack
-- **Runtime:** Node.js (executed via `tsx` in development)
-- **Server Framework:** Express (v4)
-- **Real-time Protocol:** Socket.io (v4) for bi-directional event broadcasting
-- **HTTP Client:** Fetch API (with `node-fetch` wrapper)
-- **Authentication:** 
-  - JWT (`jsonwebtoken` v9) + Password Hashing (`bcryptjs` v3)
-  - OAuth2 integration with Google (`google-auth-library`) & GitHub
-
-### 3. Database Layer
-- **Engine:** SQLite (persistent local storage at `./codearena.sqlite`)
-- **Driver:** `better-sqlite3` (v12), providing synchronous database executions for speed and simplicity.
+To prevent rate-limiting and IP blocks from the Codeforces API, CodeArena utilizes an active backend polling system. A background worker loop processes user statuses with a strict `1.1-second` request interval to comply with API limits.
 
 ---
 
-## 🎮 Game Modes & Scoring Logic
-
-The platform supports three distinct game modes, each with its own real-time polling logic and rulesets:
+## 🎮 Game Modes
 
 ### 1. Bingo (Classic Match)
-- **Format:** Players form two teams competing on a grid of coding problems (e.g., 5x5).
-- **Verification:** The backend pollers fetch submissions for active players. If a player submits a correct solution (verdict `OK`) after the match start time, a solve is recorded.
-- **Victory Condition:** Checked via `winChecker.ts`. The first team to complete a full line (horizontal, vertical, or diagonal) wins the match.
-- **Prize Payout:** Wagers are aggregated into a prize pool, which is distributed to the winning team's members upon match completion.
+* Players form two teams competing on a grid of coding problems (e.g. 5x5).
+* First team to complete a full line (horizontal, vertical, or diagonal) wins the match wagers.
 
 ### 2. Clash Squad
-- **Format:** Round-based team battles using 5 question slots of increasing difficulty.
-- **Problem Distribution:** Slots are populated dynamically using Codeforces problems within rating ranges:
-  - Slot 1: Rating 800 - 1000 (Base: 500 pts)
-  - Slot 2: Rating 1000 - 1200 (Base: 1000 pts)
-  - Slot 3: Rating 1200 - 1400 (Base: 1500 pts)
-  - Slot 4: Rating 1400 - 1600 (Base: 2000 pts)
-  - Slot 5: Rating 1600 - 1900 (Base: 2500 pts)
-- **Scoring Algorithm:**
-  - Base points are modified dynamically by the solver's rank (first team to solve gets the highest points, subsequent solvers get decay/reduced points).
-  - **Sweep Bonus:** If a single team solves all questions in a specific slot, they receive bonus points.
-- **MVP Selection:** Determined at the end of the match based on individual score contributions.
+* Round-based team battles utilizing 5 problem slots of increasing difficulty (Rating 800 to 1900).
+* First solver earns the highest points. Subsequent solvers receive decayed points. Completing a full slot grants a sweep bonus.
 
 ### 3. Battle Royale
-- **Format:** Multi-player elimination mode (5 to 20 players).
-- **Structure:** Players advance through rounds of increasing difficulty.
-  - Round 1: Rating 800 - 1000
-  - Round 2: Rating 1000 - 1200
-  - Round 3: Rating 1200 - 1500
-  - Round 4: Rating 1500 - 1800
-  - Round 5: Rating 1800 - 2200
-- **Elimination Mechanics:**
-  - Players must solve the current round's problem to stay alive.
-  - The slowest solver or anyone who fails to solve within the round duration is eliminated.
-  - The last surviving player wins the entire prize pool.
+* Multiplayer elimination mode (5 to 20 players) spanning 5 survival rounds.
+* Slowest solvers or players failing to solve within the time limit are eliminated. Last surviving coder wins the pool.
 
 ---
 
-## 🔄 Real-Time Polling & Orchestration
+## 🛠️ Tech Stack
 
-To prevent rate-limiting and IP blocks from the Codeforces API, CodeArena utilizes an active backend polling system:
-
-- **Orchestrator:** `pollerOrchestrator.ts` triggers background polling loops:
-  - **Bingo Poller:** Runs at customizable intervals. It loops through active matches and fetches status updates.
-  - **Clash Squad Poller:** Runs every 11 seconds.
-  - **Battle Royale Poller:** Runs every 12 seconds.
-- **Rate-Limiting Safeguard:** Implements a strict `1.1-second` delay between individual user API fetches to abide by Codeforces' rate limits.
-- **Caching:** Employs an in-memory submission cache per user handle to avoid duplicate API calls during high-frequency checks.
+* **Frontend:** React 19, Vite 6, Tailwind CSS v4, Framer Motion, Recharts, Lucide Icons, React Router 8
+* **Backend:** Node.js, Express, Socket.IO, JWT, bcryptjs
+* **Database:** SQLite (driver: `better-sqlite3`)
+* **Integrations:** Google OAuth 2.0, GitHub OAuth, Codeforces public API
 
 ---
 
-## 🗃️ Database Schema
+## 📁 Repository Structure
 
-The SQLite schema initializes the following key tables in [db.ts](file:///c:/Users/letha/OneDrive/Desktop/codearena/src/backend/db.ts):
-
-| Table Name | Primary Keys & References | Purpose |
-| :--- | :--- | :--- |
-| `users` | `id` (PK) | Stores user profiles, credentials, OAuth providers, and coin balances. |
-| `matches` | `id` (PK), `winner_team_id` | Metadata for Bingo matches (grid size, wagers, prize pool). |
-| `teams` | `id` (PK), `match_id` (FK) | Team grouping for Classic/Bingo matches. |
-| `team_members` | `id` (PK), `team_id` (FK), `user_id` (FK) | Links users to teams, tracking their registration status. |
-| `solves` | `id` (PK), `match_id` (FK), `team_id` (FK) | Records verified Codeforces submissions mapped to match grids. |
-| `coin_transactions`| `id` (PK), `user_id` (FK) | Audit log for coin wagers, winnings, and refunds. |
-| `cs_matches` / `cs_teams` | `id` (PK) | Metadata and team states for Clash Squad matches. |
-| `cs_solves` | `id` (PK), `match_id` (FK) | Clash Squad problem solves and points earned per user. |
-| `br_matches` / `br_players` | `id` (PK) | Game state and life status (`alive` / `eliminated`) for Battle Royale. |
-| `br_solves` / `br_eliminations` | `id` (PK) | Track solves, solve speeds, and round eliminations. |
+* [docs/](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/) — Technical specification documents.
+  * [Architecture.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/Architecture.md) — System layout and rate limits.
+  * [API.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/API.md) — REST API routing schemas.
+  * [Database.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/Database.md) — SQLite ER schemas and models.
+  * [Deployment.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/Deployment.md) — VPS & cloud deployment settings.
+  * [Authentication.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/Authentication.md) — OAuth & verification details.
+  * [SocketIO.md](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/SocketIO.md) — WebSocket events registry.
+* [src/backend/](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/src/backend/) — Express routes, polling files, and coin ledgers.
+* [src/components/](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/src/components/) — Shared UI buttons, headers, and protectors.
+* [src/pages/](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/src/pages/) — React route page controllers (Arenas, Profiles, Dashboards).
 
 ---
 
-## ⚙️ Environment Variables
+## 🚀 Quick Start Setup
 
-Copy `.env.example` to `.env.local` and define the following properties:
+### 1. Prerequisites
+Ensure you have **Node.js v20+** installed on your operating system.
 
-```ini
-# Gemini API Configuration
-GEMINI_API_KEY="your_api_key_here"
-
-# OAuth Credentials
-GITHUB_CLIENT_ID="your_github_client_id"
-GITHUB_CLIENT_SECRET="your_github_client_secret"
-GOOGLE_CLIENT_ID="your_google_client_id"
-GOOGLE_CLIENT_SECRET="your_google_client_secret"
-
-# JWT Secret
-JWT_SECRET="your_jwt_secret"
+### 2. Installation
+```bash
+git clone https://github.com/2006Mohith/CodeArena.git
+cd codearena
+npm install
 ```
 
+### 3. Environment Variables Configuration
+Copy the env template file:
+```bash
+cp .env.example .env.local
+```
+Open `.env.local` and define details:
+```ini
+JWT_SECRET="your_secure_jwt_secret"
+GOOGLE_CLIENT_ID="google_oauth_client_id"
+GOOGLE_CLIENT_SECRET="google_oauth_client_secret"
+GITHUB_CLIENT_ID="github_oauth_client_id"
+GITHUB_CLIENT_SECRET="github_oauth_client_secret"
+```
+
+### 4. Running Locally
+Start the unified backend server and Vite client proxy:
+```bash
+npm run dev
+```
+Open `http://localhost:3000` to access the application.
+
 ---
 
-## 🛠️ Scripts & Operations
+## 📈 Roadmap
 
-Manage the application using the following NPM scripts:
+* **Phase 1 (Quick Wins):** Create community templates, write licensing agreements, and organize workspace folders.
+* **Phase 2 (Documentation):** Generate detailed API, Database, Socket.io, and Deployment files.
+* **Phase 3 (Branding):** Align typography, standardize design color schemes, and create vectors.
+* **Phase 4 (Dev Experience):** Set up automated linting and validation pipelines using GitHub Actions.
+* **Phase 5 (OS Readiness):** Publish standard contributing rules and security issue report procedures.
+* **Phase 6 (Scaling):** Move database to PostgreSQL, set up Redis adapters, and implement unit tests.
 
-- **Development Server:** Runs the backend API, WebSocket gateway, and SPA Vite server.
-  ```bash
-  npm run dev
-  ```
-- **Linter & Type Checking:** Verifies TS compiler directives.
-  ```bash
-  npm run lint
-  ```
-- **Production Build:** Transpiles frontend files via Vite and bundles the server using `esbuild`.
-  ```bash
-  npm run build
-  ```
-- **Production Run:** Launches the production output package.
-  ```bash
-  npm run start
-  ```
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please read our [Contributing Guidelines](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/docs/Contributing.md) and [Code of Conduct](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/CODE_OF_CONDUCT.md) before opening a pull request.
+
+---
+
+## 📜 License
+
+This project is licensed under the terms of the [MIT License](file:///c:/Users/MohithK/OneDrive/Desktop/codearena/codearena/LICENSE).
